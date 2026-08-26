@@ -8,7 +8,7 @@ hyperparameter tuning, cross-validation, feature importances, and ML pipelines.
 # (This code and these comments were created with the help of Google Gemini
 # 3.6 Flash around 8/26/26. The AI was instructed to produce beginner-friendly explanations
 # that could be used as a learning resource for students new to Python and
-# machine learning.)
+# machine learning. ChatGPT was also used around the same time to help polish the code.)
 
 import os
 import numpy as np
@@ -213,7 +213,7 @@ for d in depths:
 
 # Selected Depth: max_depth=10
 # Reason: max_depth=None severely overfits (100% train accuracy vs ~90.6% test accuracy). 
-# max_depth=10 preserves high test accuracy (~91.8%) while constraining overfitting.
+# max_depth=10 preserves high test accuracy (~91%) while constraining overfitting.
 chosen_depth = 10
 dt_final = DecisionTreeClassifier(max_depth=chosen_depth, random_state=42)
 dt_final.fit(X_train, y_train)
@@ -247,8 +247,45 @@ print(f"\n5b. Logistic Regression (PCA) Accuracy: {accuracy_score(y_test, y_pred
 print("Classification Report: Logistic Regression (PCA)")
 print(classification_report(y_test, y_pred_lr_pca, target_names=['Ham', 'Spam']))
 
+# LOGISTIC REGRESSION: SCALED VS. PCA COMPARISON
+lr_scaled_acc = accuracy_score(y_test, y_pred_lr_scaled)
+lr_pca_acc = accuracy_score(y_test, y_pred_lr_pca)
+
+print("\nLogistic Regression Comparison:")
+print(f"  Scaled Data Accuracy: {lr_scaled_acc:.4f}")
+print(f"  PCA Data Accuracy:    {lr_pca_acc:.4f}")
+
+if lr_scaled_acc > lr_pca_acc:
+    print(
+        "  Interpretation: The full scaled feature set performed better. "
+        "This suggests that some predictive information may have been lost "
+        "when PCA discarded lower-variance components."
+    )
+elif lr_pca_acc > lr_scaled_acc:
+    print(
+        "  Interpretation: PCA improved performance, suggesting that dimensionality "
+        "reduction may have removed noise or redundancy."
+    )
+else:
+    print(
+        "  Interpretation: PCA produced essentially the same performance while "
+        "using fewer dimensions."
+    )
+
+# COMMENT ON PCA VS. NON-PCA LOGISTIC REGRESSION:
+# The comparison above directly evaluates whether reducing the dataset to the
+# number of principal components needed to retain 90% of the variance improved
+# Logistic Regression performance compared with using all standardized features.
+#
+# In Task 2, PCA showed that the original feature set could be represented with
+# fewer components while retaining 90% of the total variance. However, explained
+# variance is not the same thing as predictive information. Therefore, PCA may
+# improve performance, have little effect, or reduce performance depending on
+# whether the discarded variation contains information useful for distinguishing
+# spam from ham.
+
 # SUMMARY DISCUSSION & METRIC TRADE-OFF DEFENSE:
-# Random Forest achieves the top overall performance (~95.4% accuracy). 
+# Random Forest achieves the top overall performance (~93-95% accuracy). 
 # For a spam filter, False Positives (marking a legitimate email as spam) are far more damaging than False Negatives 
 # (allowing a spam email into the inbox). A missed spam email is a minor inconvenience, whereas a false positive can cause 
 # critical legitimate communications to be missed entirely. Therefore, we prioritize high precision on the Spam class.
@@ -296,35 +333,73 @@ print("==========================================")
 # Leak-free cross-validation using sklearn Pipeline objects
 models_to_cv = {
     "KNN (Unscaled)": KNeighborsClassifier(n_neighbors=5),
+
     "KNN (Scaled)": Pipeline([
-        ('scaler', StandardScaler()), 
-        ('knn', KNeighborsClassifier(n_neighbors=5))
+        ("scaler", StandardScaler()),
+        ("knn", KNeighborsClassifier(n_neighbors=5))
     ]),
+
     "KNN (PCA)": Pipeline([
-        ('scaler', StandardScaler()), 
-        ('pca', PCA(n_components=n_90)), 
-        ('knn', KNeighborsClassifier(n_neighbors=5))
+        ("scaler", StandardScaler()),
+        ("pca", PCA(n_components=n_90)),
+        ("knn", KNeighborsClassifier(n_neighbors=5))
     ]),
-    "Decision Tree (d=10)": DecisionTreeClassifier(max_depth=10, random_state=42),
-    "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42),
-    "Logistic Reg (Scaled)": Pipeline([
-        ('scaler', StandardScaler()), 
-        ('lr', LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))
+
+    "Decision Tree (max_depth=10)": DecisionTreeClassifier(
+        max_depth=chosen_depth,
+        random_state=42
+    ),
+
+    "Random Forest": RandomForestClassifier(
+        n_estimators=100,
+        random_state=42
+    ),
+
+    "Logistic Regression (Scaled)": Pipeline([
+        ("scaler", StandardScaler()),
+        ("lr", LogisticRegression(
+            C=1.0,
+            max_iter=1000,
+            solver="liblinear",
+            random_state=42
+        ))
     ]),
-    "Logistic Reg (PCA)": Pipeline([
-        ('scaler', StandardScaler()), 
-        ('pca', PCA(n_components=n_90)), 
-        ('lr', LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))
+
+    "Logistic Regression (PCA)": Pipeline([
+        ("scaler", StandardScaler()),
+        ("pca", PCA(n_components=n_90)),
+        ("lr", LogisticRegression(
+            C=1.0,
+            max_iter=1000,
+            solver="liblinear",
+            random_state=42
+        ))
     ])
 }
 
-print("5-Fold Cross-Validation Results on Training Set:")
+print("5-Fold Cross-Validation Results for Task 3 Classifiers:")
+
+cv_results = {}
+
 for name, model in models_to_cv.items():
     cv_scores = cross_val_score(model, X_train, y_train, cv=5)
-    print(f"  {name:<22} | Mean Accuracy: {cv_scores.mean():.4f} | Std Dev: {cv_scores.std():.4f}")
+
+    mean_score = cv_scores.mean()
+    std_score = cv_scores.std()
+
+    cv_results[name] = {
+        "mean_accuracy": mean_score,
+        "std_dev": std_score
+    }
+
+    print(
+        f"  {name:<32} | "
+        f"Mean Accuracy: {mean_score:.4f} | "
+        f"Std Dev: {std_score:.4f}"
+    )
 
 # CV COMPARISON COMMENT:
-# Random Forest delivers both the highest mean accuracy (~94.8%) and low variance across folds (std ~0.005), 
+# Random Forest delivers both the highest mean accuracy (~94%) and low variance across folds (std ~0.005), 
 # confirming that ensembling 100 decision trees stabilizes predictions compared to a single Decision Tree. 
 # Including StandardScaler and PCA directly inside Pipeline steps ensures that scaling and dimensionality 
 # reduction parameters are calculated strictly inside each fold, eliminating cross-validation data leakage.
@@ -336,6 +411,15 @@ for name, model in models_to_cv.items():
 print("\n==========================================")
 print("TASK 5: BUILDING PREDICTION PIPELINES")
 print("==========================================")
+
+# MODEL SELECTION FROM TASK 3:
+# Based on the classifier comparison in Task 3, Random Forest was selected as
+# the best-performing tree-based classifier. Logistic Regression using scaled
+# features was selected as the best-performing non-tree-based classifier.
+#
+# These two models are therefore carried forward into Task 5 so that the
+# pipelines represent the strongest tree-based and non-tree-based approaches
+# identified in the earlier classifier comparison.
 
 # 1. Tree-Based Pipeline (Scale-invariant, no scaler required)
 tree_pipeline = Pipeline([

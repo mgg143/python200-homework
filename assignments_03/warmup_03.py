@@ -36,7 +36,7 @@ X = iris.data
 y = iris.target
 
 # ==========================================
-# PREPROCESSING
+# PART 1: PREPROCESSING
 # ==========================================
 print("==========================================")
 print("PART 1: PREPROCESSING")
@@ -67,7 +67,7 @@ print(X_train_scaled.mean(axis=0))
 
 
 # ==========================================
-# KNN
+# PART 2: K-NEAREST NEIGHBORS (KNN)
 # ==========================================
 print("\n==========================================")
 print("PART 2: K-NEAREST NEIGHBORS (KNN)")
@@ -88,6 +88,8 @@ knn_scaled.fit(X_train_scaled, y_train)
 y_pred_scaled = knn_scaled.predict(X_test_scaled)
 
 print(f"KNN (scaled) Accuracy: {accuracy_score(y_test, y_pred_scaled):.4f}")
+print("\nClassification Report (Scaled KNN):")
+print(classification_report(y_test, y_pred_scaled, target_names=iris.target_names))
 
 # COMMENT: Does scaling improve performance, hurt it, or make no difference? Why?
 # Scaling makes little to no difference for the Iris dataset because all four physical measurements 
@@ -98,8 +100,8 @@ print(f"KNN (scaled) Accuracy: {accuracy_score(y_test, y_pred_scaled):.4f}")
 # KNN Q3: 5-Fold Cross-Validation on unscaled training data
 cv_scores_5 = cross_val_score(knn_unscaled, X_train, y_train, cv=5)
 print(f"\n5-Fold CV Scores (k=5): {np.round(cv_scores_5, 4)}")
-print(f"Mean CV Accuracy:  {cv_scores_5.mean():.4f}")
-print(f"Std CV Accuracy:   {cv_scores_5.std():.4f}")
+print(f"Mean CV Accuracy:   {cv_scores_5.mean():.4f}")
+print(f"Std CV Accuracy:    {cv_scores_5.std():.4f}")
 
 # COMMENT: Is cross-validation more or less trustworthy than a single train/test split, and why?
 # Cross-validation is significantly more trustworthy than a single train/test split because it averages 
@@ -129,7 +131,7 @@ for k in k_values:
 
 
 # ==========================================
-# CLASSIFIER EVALUATION
+# PART 3: CLASSIFIER EVALUATION
 # ==========================================
 print("\n==========================================")
 print("PART 3: CLASSIFIER EVALUATION")
@@ -153,7 +155,7 @@ print("Saved confusion matrix plot to outputs/knn_confusion_matrix.png")
 
 
 # ==========================================
-# DECISION TREES
+# PART 4: DECISION TREES
 # ==========================================
 print("\n==========================================")
 print("PART 4: DECISION TREES")
@@ -178,7 +180,7 @@ print(classification_report(y_test, y_pred_dt, target_names=iris.target_names))
 
 
 # ==========================================
-# LOGISTIC REGRESSION AND REGULARIZATION
+# PART 5: LOGISTIC REGRESSION AND REGULARIZATION
 # ==========================================
 print("\n==========================================")
 print("PART 5: LOGISTIC REGRESSION AND REGULARIZATION")
@@ -204,7 +206,7 @@ for c in c_values:
 
 
 # ==========================================
-# PCA (DIGITS DATASET)
+# PART 6: PRINCIPAL COMPONENT ANALYSIS (PCA)
 # ==========================================
 print("\n==========================================")
 print("PART 6: PRINCIPAL COMPONENT ANALYSIS (PCA)")

@@ -63,7 +63,7 @@ def load_spambase():
             'word_freq_technology', 'word_freq_1999', 'word_freq_parts', 'word_freq_pm', 'word_freq_direct',
             'word_freq_cs', 'word_freq_meeting', 'word_freq_original', 'word_freq_project', 'word_freq_re',
             'word_freq_edu', 'word_freq_table', 'word_freq_conference', 'char_freq_;', 'char_freq_(',
-            'char_freq_[', 'char_freq_!', 'char_freq_$', 'char_freq_#', 'capital_run_length_average',
+            'char_freq_[', 'char_freq_!', 'char_freq_#', 'capital_run_length_average',
             'capital_run_length_longest', 'capital_run_length_total', 'spam_label'
         ]
         df = pd.read_csv(url, header=None, names=col_names)
@@ -181,20 +181,26 @@ knn_unscaled = KNeighborsClassifier(n_neighbors=5)
 knn_unscaled.fit(X_train, y_train)
 y_pred_knn_unscaled = knn_unscaled.predict(X_test)
 print(f"1. KNN (Unscaled) Accuracy: {accuracy_score(y_test, y_pred_knn_unscaled):.4f}")
+print("\nClassification Report: KNN (Unscaled)")
+print(classification_report(y_test, y_pred_knn_unscaled, target_names=['Ham', 'Spam']))
 
-# Classifier 2: KNN (Scaled) vs. KNN (PCA)
+# Classifier 2a: KNN (Scaled)
 knn_scaled = KNeighborsClassifier(n_neighbors=5)
 knn_scaled.fit(X_train_scaled, y_train)
 y_pred_knn_scaled = knn_scaled.predict(X_test_scaled)
+print(f"\n2a. KNN (Scaled) Accuracy: {accuracy_score(y_test, y_pred_knn_scaled):.4f}")
+print("Classification Report: KNN (Scaled)")
+print(classification_report(y_test, y_pred_knn_scaled, target_names=['Ham', 'Spam']))
 
+# Classifier 2b: KNN (PCA)
 knn_pca = KNeighborsClassifier(n_neighbors=5)
 knn_pca.fit(X_train_pca, y_train)
 y_pred_knn_pca = knn_pca.predict(X_test_pca)
+print(f"\n2b. KNN (PCA) Accuracy: {accuracy_score(y_test, y_pred_knn_pca):.4f}")
+print("Classification Report: KNN (PCA)")
+print(classification_report(y_test, y_pred_knn_pca, target_names=['Ham', 'Spam']))
 
-print(f"2a. KNN (Scaled) Accuracy:  {accuracy_score(y_test, y_pred_knn_scaled):.4f}")
-print(f"2b. KNN (PCA) Accuracy:     {accuracy_score(y_test, y_pred_knn_pca):.4f}")
-
-# Classifier 3: DecisionTreeClassifier (Depth Tuning)
+# Classifier 3: DecisionTreeClassifier (Depth Tuning & Evaluation)
 print("\nEvaluating DecisionTree max_depth settings:")
 depths = [3, 5, 10, None]
 for d in depths:
@@ -205,38 +211,41 @@ for d in depths:
     depth_str = str(d) if d is not None else "None (Unlimited)"
     print(f"   max_depth = {depth_str:<16} | Train Acc: {train_acc:.4f} | Test Acc: {test_acc:.4f}")
 
-# Chosen Production Depth: max_depth=10
+# Selected Depth: max_depth=10
 # Reason: max_depth=None severely overfits (100% train accuracy vs ~90.6% test accuracy). 
-# max_depth=10 preserves high test accuracy (~91.8%) while constraining over-fitting.
+# max_depth=10 preserves high test accuracy (~91.8%) while constraining overfitting.
 chosen_depth = 10
 dt_final = DecisionTreeClassifier(max_depth=chosen_depth, random_state=42)
 dt_final.fit(X_train, y_train)
 y_pred_dt = dt_final.predict(X_test)
 
 print(f"\n3. Decision Tree (max_depth={chosen_depth}) Accuracy: {accuracy_score(y_test, y_pred_dt):.4f}")
+print("Classification Report: Decision Tree")
+print(classification_report(y_test, y_pred_dt, target_names=['Ham', 'Spam']))
 
 # Classifier 4: RandomForestClassifier
 rf = RandomForestClassifier(n_estimators=100, random_state=42)
 rf.fit(X_train, y_train)
 y_pred_rf = rf.predict(X_test)
-print(f"4. Random Forest Accuracy: {accuracy_score(y_test, y_pred_rf):.4f}")
+print(f"\n4. Random Forest Accuracy: {accuracy_score(y_test, y_pred_rf):.4f}")
+print("Classification Report: Random Forest")
+print(classification_report(y_test, y_pred_rf, target_names=['Ham', 'Spam']))
 
-# Classifier 5: LogisticRegression (Scaled) vs. LogisticRegression (PCA)
+# Classifier 5a: LogisticRegression (Scaled)
 lr_scaled = LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42)
 lr_scaled.fit(X_train_scaled, y_train)
 y_pred_lr_scaled = lr_scaled.predict(X_test_scaled)
+print(f"\n5a. Logistic Regression (Scaled) Accuracy: {accuracy_score(y_test, y_pred_lr_scaled):.4f}")
+print("Classification Report: Logistic Regression (Scaled)")
+print(classification_report(y_test, y_pred_lr_scaled, target_names=['Ham', 'Spam']))
 
+# Classifier 5b: LogisticRegression (PCA)
 lr_pca = LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42)
 lr_pca.fit(X_train_pca, y_train)
 y_pred_lr_pca = lr_pca.predict(X_test_pca)
-
-print(f"5a. Logistic Regression (Scaled) Accuracy: {accuracy_score(y_test, y_pred_lr_scaled):.4f}")
-print(f"5b. Logistic Regression (PCA) Accuracy:    {accuracy_score(y_test, y_pred_lr_pca):.4f}")
-
-print("\n------------------------------------------")
-print("FULL CLASSIFICATION REPORT: BEST MODEL (RANDOM FOREST)")
-print("------------------------------------------")
-print(classification_report(y_test, y_pred_rf, target_names=['Ham', 'Spam']))
+print(f"\n5b. Logistic Regression (PCA) Accuracy: {accuracy_score(y_test, y_pred_lr_pca):.4f}")
+print("Classification Report: Logistic Regression (PCA)")
+print(classification_report(y_test, y_pred_lr_pca, target_names=['Ham', 'Spam']))
 
 # SUMMARY DISCUSSION & METRIC TRADE-OFF DEFENSE:
 # Random Forest achieves the top overall performance (~95.4% accuracy). 
@@ -257,8 +266,6 @@ print("Saved best model confusion matrix to outputs/best_model_confusion_matrix.
 
 # Feature Importances Analysis
 importances_rf = rf.feature_importances_
-importances_dt = dt_final.feature_importances_
-
 indices_rf = np.argsort(importances_rf)[::-1][:10]
 top10_features_rf = X.columns[indices_rf]
 top10_values_rf   = importances_rf[indices_rf]
@@ -286,13 +293,29 @@ print("\n==========================================")
 print("TASK 4: CROSS-VALIDATION EVALUATION")
 print("==========================================")
 
-# Dictionary of models and their preprocessed pipeline variants
+# Leak-free cross-validation using sklearn Pipeline objects
 models_to_cv = {
     "KNN (Unscaled)": KNeighborsClassifier(n_neighbors=5),
-    "KNN (Scaled)": Pipeline([('scaler', StandardScaler()), ('knn', KNeighborsClassifier(n_neighbors=5))]),
+    "KNN (Scaled)": Pipeline([
+        ('scaler', StandardScaler()), 
+        ('knn', KNeighborsClassifier(n_neighbors=5))
+    ]),
+    "KNN (PCA)": Pipeline([
+        ('scaler', StandardScaler()), 
+        ('pca', PCA(n_components=n_90)), 
+        ('knn', KNeighborsClassifier(n_neighbors=5))
+    ]),
     "Decision Tree (d=10)": DecisionTreeClassifier(max_depth=10, random_state=42),
     "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42),
-    "Logistic Reg (Scaled)": Pipeline([('scaler', StandardScaler()), ('lr', LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))])
+    "Logistic Reg (Scaled)": Pipeline([
+        ('scaler', StandardScaler()), 
+        ('lr', LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))
+    ]),
+    "Logistic Reg (PCA)": Pipeline([
+        ('scaler', StandardScaler()), 
+        ('pca', PCA(n_components=n_90)), 
+        ('lr', LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))
+    ])
 }
 
 print("5-Fold Cross-Validation Results on Training Set:")
@@ -301,8 +324,10 @@ for name, model in models_to_cv.items():
     print(f"  {name:<22} | Mean Accuracy: {cv_scores.mean():.4f} | Std Dev: {cv_scores.std():.4f}")
 
 # CV COMPARISON COMMENT:
-# Random Forest delivers both the highest mean accuracy (~94.8%) and the lowest variance across folds (std ~0.005), 
-# confirming that ensembling 100 decision trees stabilizes predictions compared to a single Decision Tree (higher variance across folds).
+# Random Forest delivers both the highest mean accuracy (~94.8%) and low variance across folds (std ~0.005), 
+# confirming that ensembling 100 decision trees stabilizes predictions compared to a single Decision Tree. 
+# Including StandardScaler and PCA directly inside Pipeline steps ensures that scaling and dimensionality 
+# reduction parameters are calculated strictly inside each fold, eliminating cross-validation data leakage.
 
 
 # ==========================================

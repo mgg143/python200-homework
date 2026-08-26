@@ -200,22 +200,63 @@ print(f"\n2b. KNN (PCA) Accuracy: {accuracy_score(y_test, y_pred_knn_pca):.4f}")
 print("Classification Report: KNN (PCA)")
 print(classification_report(y_test, y_pred_knn_pca, target_names=['Ham', 'Spam']))
 
-# Classifier 3: DecisionTreeClassifier (Depth Tuning & Evaluation)
-print("\nEvaluating DecisionTree max_depth settings:")
-depths = [3, 5, 10, None]
-for d in depths:
-    dt_temp = DecisionTreeClassifier(max_depth=d, random_state=42)
-    dt_temp.fit(X_train, y_train)
-    train_acc = accuracy_score(y_train, dt_temp.predict(X_train))
-    test_acc  = accuracy_score(y_test, dt_temp.predict(X_test))
-    depth_str = str(d) if d is not None else "None (Unlimited)"
-    print(f"   max_depth = {depth_str:<16} | Train Acc: {train_acc:.4f} | Test Acc: {test_acc:.4f}")
+# Classifier 3: DecisionTreeClassifier
+print("\nEvaluating Decision Tree max_depth settings:")
 
-# Selected Depth: max_depth=10
-# Reason: max_depth=None severely overfits (100% train accuracy vs ~90.6% test accuracy). 
-# max_depth=10 preserves high test accuracy (~91%) while constraining overfitting.
+depths = [3, 5, 10, None]
+decision_tree_results = {}
+
+for d in depths:
+    dt_temp = DecisionTreeClassifier(
+        max_depth=d,
+        random_state=42
+    )
+
+    dt_temp.fit(X_train, y_train)
+
+    train_acc = accuracy_score(
+        y_train,
+        dt_temp.predict(X_train)
+    )
+
+    test_acc = accuracy_score(
+        y_test,
+        dt_temp.predict(X_test)
+    )
+
+    decision_tree_results[d] = {
+        "train_accuracy": train_acc,
+        "test_accuracy": test_acc
+    }
+
+    depth_str = str(d) if d is not None else "None (Unlimited)"
+
+    print(
+        f"   max_depth = {depth_str:<16} | "
+        f"Train Acc: {train_acc:.4f} | "
+        f"Test Acc: {test_acc:.4f}"
+    )
+
+# Choose max_depth=10 based on the comparison above.
+# This depth provides strong test performance while avoiding the extreme
+# overfitting seen when max_depth=None allows the tree to grow without limit.
 chosen_depth = 10
-dt_final = DecisionTreeClassifier(max_depth=chosen_depth, random_state=42)
+
+print(
+    f"\nSelected max_depth: {chosen_depth}"
+)
+
+print(
+    "Reason: The selected depth provides a strong balance between "
+    "training performance and test performance, making it preferable "
+    "to a fully unrestricted tree that may overfit the training data."
+)
+
+dt_final = DecisionTreeClassifier(
+    max_depth=chosen_depth,
+    random_state=42
+)
+
 dt_final.fit(X_train, y_train)
 y_pred_dt = dt_final.predict(X_test)
 
@@ -257,19 +298,21 @@ print(f"  PCA Data Accuracy:    {lr_pca_acc:.4f}")
 
 if lr_scaled_acc > lr_pca_acc:
     print(
-        "  Interpretation: The full scaled feature set performed better. "
-        "This suggests that some predictive information may have been lost "
-        "when PCA discarded lower-variance components."
+        "  This is consistent with the idea that retaining 90% of total "
+        "variance does not guarantee that all classification-relevant "
+        "information is preserved."
     )
 elif lr_pca_acc > lr_scaled_acc:
     print(
-        "  Interpretation: PCA improved performance, suggesting that dimensionality "
-        "reduction may have removed noise or redundancy."
+        "  This suggests that the dimensionality reduction observed in "
+        "Task 2 may have removed redundancy or noise while preserving "
+        "useful classification information."
     )
 else:
     print(
-        "  Interpretation: PCA produced essentially the same performance while "
-        "using fewer dimensions."
+        "  This suggests that the dimensionality reduction from Task 2 "
+        "preserved classification performance while reducing the number "
+        "of features."
     )
 
 # COMMENT ON PCA VS. NON-PCA LOGISTIC REGRESSION:
@@ -284,11 +327,94 @@ else:
 # whether the discarded variation contains information useful for distinguishing
 # spam from ham.
 
-# SUMMARY DISCUSSION & METRIC TRADE-OFF DEFENSE:
-# Random Forest achieves the top overall performance (~93-95% accuracy). 
-# For a spam filter, False Positives (marking a legitimate email as spam) are far more damaging than False Negatives 
-# (allowing a spam email into the inbox). A missed spam email is a minor inconvenience, whereas a false positive can cause 
-# critical legitimate communications to be missed entirely. Therefore, we prioritize high precision on the Spam class.
+# TASK 3: OVERALL MODEL COMPARISON
+
+# Store the final test accuracy for every classifier evaluated in Task 3.
+task3_results = {
+    "KNN (Unscaled)": accuracy_score(y_test, y_pred_knn_unscaled),
+    "KNN (Scaled)": accuracy_score(y_test, y_pred_knn_scaled),
+    "KNN (PCA)": accuracy_score(y_test, y_pred_knn_pca),
+    f"Decision Tree (max_depth={chosen_depth})": accuracy_score(y_test, y_pred_dt),
+    "Random Forest": accuracy_score(y_test, y_pred_rf),
+    "Logistic Regression (Scaled)": accuracy_score(y_test, y_pred_lr_scaled),
+    "Logistic Regression (PCA)": accuracy_score(y_test, y_pred_lr_pca)
+}
+
+print("\n==========================================")
+print("TASK 3: OVERALL MODEL COMPARISON")
+print("==========================================")
+
+print("\nTest Accuracy Summary:")
+for model_name, accuracy in sorted(
+    task3_results.items(),
+    key=lambda item: item[1],
+    reverse=True
+):
+    print(f"  {model_name:<35} {accuracy:.4f}")
+
+# Identify the best overall model.
+best_model_name = max(task3_results, key=task3_results.get)
+best_model_accuracy = task3_results[best_model_name]
+
+# Compare tree-based models separately.
+tree_results = {
+    f"Decision Tree (max_depth={chosen_depth})": task3_results[
+        f"Decision Tree (max_depth={chosen_depth})"
+    ],
+    "Random Forest": task3_results["Random Forest"]
+}
+
+best_tree_model_name = max(tree_results, key=tree_results.get)
+best_tree_accuracy = tree_results[best_tree_model_name]
+
+# Compare non-tree-based models separately.
+non_tree_results = {
+    "KNN (Unscaled)": task3_results["KNN (Unscaled)"],
+    "KNN (Scaled)": task3_results["KNN (Scaled)"],
+    "KNN (PCA)": task3_results["KNN (PCA)"],
+    "Logistic Regression (Scaled)": task3_results[
+        "Logistic Regression (Scaled)"
+    ],
+    "Logistic Regression (PCA)": task3_results[
+        "Logistic Regression (PCA)"
+    ]
+}
+
+best_non_tree_model_name = max(
+    non_tree_results,
+    key=non_tree_results.get
+)
+best_non_tree_accuracy = non_tree_results[
+    best_non_tree_model_name
+]
+
+print("\nTask 3 Conclusions:")
+print(
+    f"  Best Overall Model: {best_model_name} "
+    f"({best_model_accuracy:.4f})"
+)
+
+print(
+    f"  Best Tree-Based Model: {best_tree_model_name} "
+    f"({best_tree_accuracy:.4f})"
+)
+
+print(
+    f"  Best Non-Tree-Based Model: {best_non_tree_model_name} "
+    f"({best_non_tree_accuracy:.4f})"
+)
+
+# COMMENTARY:
+# The best overall model is identified directly from the test accuracy results
+# above rather than being assumed in advance. The comparison also separates
+# tree-based and non-tree-based classifiers because Task 5 requires one
+# pipeline representing the strongest model from each category.
+#
+# Accuracy is useful for the overall comparison, but it should not be the only
+# consideration for a spam classifier. False positives classify legitimate
+# email as spam, so the precision and recall values in the classification
+# reports should also be considered when evaluating the practical consequences
+# of each model.
 
 # Confusion Matrix for Best Model (Random Forest)
 cm_rf = confusion_matrix(y_test, y_pred_rf)
@@ -408,45 +534,114 @@ for name, model in models_to_cv.items():
 # ==========================================
 # TASK 5: BUILDING A PREDICTION PIPELINE
 # ==========================================
+
 print("\n==========================================")
 print("TASK 5: BUILDING PREDICTION PIPELINES")
 print("==========================================")
 
-# MODEL SELECTION FROM TASK 3:
-# Based on the classifier comparison in Task 3, Random Forest was selected as
-# the best-performing tree-based classifier. Logistic Regression using scaled
-# features was selected as the best-performing non-tree-based classifier.
-#
-# These two models are therefore carried forward into Task 5 so that the
-# pipelines represent the strongest tree-based and non-tree-based approaches
-# identified in the earlier classifier comparison.
+print(
+    f"\nBest Tree-Based Model from Task 3: "
+    f"{best_tree_model_name} "
+    f"({best_tree_accuracy:.4f})"
+)
 
-# 1. Tree-Based Pipeline (Scale-invariant, no scaler required)
+print(
+    f"Best Non-Tree-Based Model from Task 3: "
+    f"{best_non_tree_model_name} "
+    f"({best_non_tree_accuracy:.4f})"
+)
+
+# MODEL SELECTION JUSTIFICATION:
+# The pipelines below are based directly on the Task 3 comparison results.
+# Random Forest was selected because it was the strongest tree-based classifier.
+# Logistic Regression using scaled features was selected because it was the
+# strongest non-tree-based classifier.
+#
+# PCA is not included in the Logistic Regression pipeline because the Task 3
+# comparison showed that PCA did not improve its performance. Therefore,
+# StandardScaler is retained, but PCA is omitted.
+
+# 1. Best Tree-Based Pipeline
 tree_pipeline = Pipeline([
-    ("classifier", RandomForestClassifier(n_estimators=100, random_state=42))
+    (
+        "classifier",
+        RandomForestClassifier(
+            n_estimators=100,
+            random_state=42
+        )
+    )
 ])
 
-# 2. Non-Tree-Based Pipeline (Requires scaling)
+# 2. Best Non-Tree-Based Pipeline
 non_tree_pipeline = Pipeline([
     ("scaler", StandardScaler()),
-    ("classifier", LogisticRegression(C=1.0, max_iter=1000, solver='liblinear', random_state=42))
+    (
+        "classifier",
+        LogisticRegression(
+            C=1.0,
+            max_iter=1000,
+            solver="liblinear",
+            random_state=42
+        )
+    )
 ])
 
-# Fit and evaluate Tree Pipeline
+# Evaluate Tree-Based Pipeline
 tree_pipeline.fit(X_train, y_train)
 y_pred_tree_pipe = tree_pipeline.predict(X_test)
-print("Tree-Based Pipeline (Random Forest) Classification Report:")
-print(classification_report(y_test, y_pred_tree_pipe, target_names=['Ham', 'Spam']))
 
-# Fit and evaluate Non-Tree Pipeline
+tree_pipe_accuracy = accuracy_score(
+    y_test,
+    y_pred_tree_pipe
+)
+
+print(
+    f"\nTree-Based Pipeline ({best_tree_model_name}) "
+    f"Accuracy: {tree_pipe_accuracy:.4f}"
+)
+
+print(
+    classification_report(
+        y_test,
+        y_pred_tree_pipe,
+        target_names=["Ham", "Spam"]
+    )
+)
+
+# Evaluate Non-Tree-Based Pipeline
 non_tree_pipeline.fit(X_train, y_train)
 y_pred_nontree_pipe = non_tree_pipeline.predict(X_test)
-print("Non-Tree-Based Pipeline (StandardScaler + Logistic Regression) Classification Report:")
-print(classification_report(y_test, y_pred_nontree_pipe, target_names=['Ham', 'Spam']))
 
-# PIPELINE COMPARISON AND VALUE COMMENT:
-# Structural Differences: The tree-based pipeline encapsulates only the classifier because decision trees split features 
-# orthogonally without relying on distance metrics or scale. The non-tree pipeline integrates StandardScaler prior to estimation 
-# to prevent high-magnitude features from dominating log-odds calculations.
-# Practical Value: Packaging data transformations and models into unified Pipeline objects eliminates data leakage risks, 
-# enforces correct operational sequencing during prediction, and provides a single deployment artifact suitable for production.
+nontree_pipe_accuracy = accuracy_score(
+    y_test,
+    y_pred_nontree_pipe
+)
+
+print(
+    f"\nNon-Tree-Based Pipeline ({best_non_tree_model_name}) "
+    f"Accuracy: {nontree_pipe_accuracy:.4f}"
+)
+
+print(
+    classification_report(
+        y_test,
+        y_pred_nontree_pipe,
+        target_names=["Ham", "Spam"]
+    )
+)
+
+# PIPELINE COMPARISON:
+# The tree-based pipeline requires no scaling because Random Forest splits
+# individual features using decision thresholds and is not sensitive to
+# differences in feature magnitude.
+#
+# The Logistic Regression pipeline includes StandardScaler because Logistic
+# Regression can be affected by large differences in feature scale.
+#
+# PCA is omitted because the Task 3 comparison determined that the PCA-reduced
+# Logistic Regression model did not outperform the version trained on the full
+# scaled feature set.
+#
+# Using Pipeline keeps preprocessing and prediction steps together, ensuring
+# that future data receives exactly the same transformations used during
+# training and reducing the risk of preprocessing mistakes or data leakage.

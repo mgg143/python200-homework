@@ -186,18 +186,35 @@ print("\n==========================================")
 print("PART 5: LOGISTIC REGRESSION AND REGULARIZATION")
 print("==========================================")
 
+# Logistic Regression with One-vs-Rest for the 3-class Iris problem
 c_values = [0.01, 1.0, 100]
 
 for c in c_values:
-    # Wrap multi-class logistic regression in OneVsRestClassifier
+
     log_reg = OneVsRestClassifier(
-        LogisticRegression(C=c, max_iter=1000, solver='liblinear', random_state=42)
+        LogisticRegression(
+            C=c,
+            max_iter=1000,
+            solver="liblinear",
+            random_state=42
+        )
     )
+
     log_reg.fit(X_train_scaled, y_train)
-    
-    # Calculate sum of absolute coefficient values across all binary class estimators
-    coef_sum = sum(np.abs(estimator.coef_).sum() for estimator in log_reg.estimators_)
-    print(f"C = {c:<6} | Total Sum of Absolute Coefficients: {coef_sum:.4f}")
+
+    # Add the absolute values of every coefficient from all
+    # One-vs-Rest binary Logistic Regression estimators.
+    total_coefficient_size = sum(
+        np.abs(estimator.coef_).sum()
+        for estimator in log_reg.estimators_
+    )
+
+    print(
+        f"C = {c:<6} | "
+        f"Number of OvR Models: {len(log_reg.estimators_)} | "
+        f"Total Coefficient Size: "
+        f"{total_coefficient_size:.4f}"
+    )
 
 # COMMENT: What happens to total coefficient magnitude as C increases? What does regularization do?
 # As C increases, the total coefficient magnitude grows significantly because C is the inverse of regularization strength; 
@@ -278,36 +295,100 @@ print(f"Number of principal components required for >= 80% variance: {n_80}")
 # COMMENT: Approximately how many components do you need to explain 80% of the variance?
 # Approximately 13 to 15 principal components (specifically 13 components) are required to explain at least 80% of the total variance.
 
-
 # PCA Q4: Image Reconstruction from Principal Components
+
 def reconstruct_digit(sample_idx, scores, pca, n_components):
     """Reconstruct one digit using the first n_components principal components."""
+    
     reconstruction = pca.mean_.copy()
+
     for i in range(n_components):
-        reconstruction = reconstruction + scores[sample_idx, i] * pca.components_[i]
+        reconstruction += (
+            scores[sample_idx, i] * pca.components_[i]
+        )
+
     return reconstruction.reshape(8, 8)
 
+
 n_components_list = [2, 5, 15, 40]
+
+# 5 rows:
+# Row 0 = original images
+# Rows 1-4 = reconstructions using n = 2, 5, 15, and 40
+#
+# 5 columns:
+# The first five samples from X_digits.
 fig, axes = plt.subplots(5, 5, figsize=(10, 10))
 
-# Row 0: Original Images for the first 5 samples
+# ------------------------------------------
+# Row 0: Original versions of first 5 digits
+# ------------------------------------------
 for col in range(5):
-    axes[0, col].imshow(images[col], cmap='gray_r')
-    axes[0, col].set_title(f"Original ({y_digits[col]})")
-    axes[0, col].axis('off')
 
-# Rows 1-4: Reconstructions at n = 2, 5, 15, and 40
-for row_idx, n_comp in enumerate(n_components_list, start=1):
+    axes[0, col].imshow(
+        images[col],
+        cmap="gray_r"
+    )
+
+    axes[0, col].set_title(
+        f"Original\nDigit {y_digits[col]}"
+    )
+
+    axes[0, col].axis("off")
+
+
+# ------------------------------------------
+# Rows 1-4: PCA reconstructions
+# ------------------------------------------
+for row_idx, n_comp in enumerate(
+    n_components_list,
+    start=1
+):
+
     for col in range(5):
-        reconstructed = reconstruct_digit(col, scores, pca, n_comp)
-        axes[row_idx, col].imshow(reconstructed, cmap='gray_r')
-        axes[row_idx, col].set_title(f"n = {n_comp}")
-        axes[row_idx, col].axis('off')
+
+        reconstructed = reconstruct_digit(
+            col,
+            scores,
+            pca,
+            n_comp
+        )
+
+        axes[row_idx, col].imshow(
+            reconstructed,
+            cmap="gray_r"
+        )
+
+        axes[row_idx, col].axis("off")
+
+    # Label the row so it is obvious that every image
+    # in this row uses the same number of components.
+    axes[row_idx, 0].set_ylabel(
+        f"n = {n_comp}",
+        rotation=0,
+        labelpad=35,
+        fontsize=12,
+        va="center"
+    )
+
+
+plt.suptitle(
+    "PCA Reconstruction of the First Five Digits",
+    fontsize=14
+)
 
 plt.tight_layout()
-plt.savefig("outputs/pca_reconstructions.png")
+
+plt.savefig(
+    "outputs/pca_reconstructions.png"
+)
+
 plt.close()
-print("Saved PCA digit reconstructions grid to outputs/pca_reconstructions.png")
+
+print(
+    "Saved PCA digit reconstructions grid to "
+    "outputs/pca_reconstructions.png"
+)
 
 # COMMENT: At what n do the digits become clearly recognizable, and does that match where the variance curve levels off?
 # Reconstructed digits become clearly recognizable around n = 15 components. This aligns directly with the cumulative variance plot, 

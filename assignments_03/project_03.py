@@ -8,7 +8,7 @@ hyperparameter tuning, cross-validation, feature importances, and ML pipelines.
 # (This code and these comments were created with the help of Google Gemini
 # 3.6 Flash around 8/26/26. The AI was instructed to produce beginner-friendly explanations
 # that could be used as a learning resource for students new to Python and
-# machine learning. ChatGPT was also used around the same time to help polish the code.)
+# machine learning. ChatGPT and Claude were also used around the same time to help polish the code.)
 
 import os
 import numpy as np
@@ -41,35 +41,55 @@ print("==========================================")
 print("TASK 1: DATA LOADING AND EXPLORATION")
 print("==========================================")
 
+# The 57 Spambase features always appear in this fixed order (per the dataset's
+# documentation), regardless of source. What differs between sources is the
+# *names* attached to those columns -- e.g. fetch_openml can label punctuation
+# characters differently (percent-encoded, like 'char_freq_%21') than the raw
+# UCI file does ('char_freq_!'). Renaming columns positionally to this
+# canonical list means the rest of the script can always refer to features
+# like 'word_freq_free' or 'char_freq_!' by name, regardless of where the data
+# came from. (The previous version of this list had a typo -- 'word_freq_857_2'
+# instead of 'word_freq_85' -- and was missing 'char_freq_$' entirely, which
+# silently shifted every feature name after it by one column.)
+CANONICAL_COLUMNS = [
+    'word_freq_make', 'word_freq_address', 'word_freq_all', 'word_freq_3d', 'word_freq_our',
+    'word_freq_over', 'word_freq_remove', 'word_freq_internet', 'word_freq_order', 'word_freq_mail',
+    'word_freq_receive', 'word_freq_will', 'word_freq_people', 'word_freq_report', 'word_freq_addresses',
+    'word_freq_free', 'word_freq_business', 'word_freq_email', 'word_freq_you', 'word_freq_credit',
+    'word_freq_your', 'word_freq_font', 'word_freq_000', 'word_freq_money', 'word_freq_hp',
+    'word_freq_hpl', 'word_freq_george', 'word_freq_650', 'word_freq_lab', 'word_freq_labs',
+    'word_freq_telnet', 'word_freq_857', 'word_freq_data', 'word_freq_415', 'word_freq_85',
+    'word_freq_technology', 'word_freq_1999', 'word_freq_parts', 'word_freq_pm', 'word_freq_direct',
+    'word_freq_cs', 'word_freq_meeting', 'word_freq_original', 'word_freq_project', 'word_freq_re',
+    'word_freq_edu', 'word_freq_table', 'word_freq_conference', 'char_freq_;', 'char_freq_(',
+    'char_freq_[', 'char_freq_!', 'char_freq_$', 'char_freq_#', 'capital_run_length_average',
+    'capital_run_length_longest', 'capital_run_length_total'
+]
+
 def load_spambase():
     """Load the Spambase dataset via OpenML or directly from UCI fallback URL."""
     try:
         print("Attempting to fetch Spambase via sklearn.datasets.fetch_openml...")
         spambase = fetch_openml(name='spambase', version=1, as_frame=True, parser='auto')
-        X = spambase.data
+        X = spambase.data.copy()
         y = spambase.target.astype(int)
-        return X, y
     except Exception as e:
         print(f"fetch_openml failed ({e}). Loading directly from UCI Repository...")
         url = "https://archive.ics.uci.edu/ml/machine-learning-databases/spambase/spambase.data"
-        col_names = [
-            'word_freq_make', 'word_freq_address', 'word_freq_all', 'word_freq_3d', 'word_freq_our',
-            'word_freq_over', 'word_freq_remove', 'word_freq_internet', 'word_freq_order', 'word_freq_mail',
-            'word_freq_receive', 'word_freq_will', 'word_freq_people', 'word_freq_report', 'word_freq_addresses',
-            'word_freq_free', 'word_freq_business', 'word_freq_email', 'word_freq_you', 'word_freq_credit',
-            'word_freq_your', 'word_freq_font', 'word_freq_000', 'word_freq_money', 'word_freq_hp',
-            'word_freq_hpl', 'word_freq_george', 'word_freq_650', 'word_freq_lab', 'word_freq_labs',
-            'word_freq_telnet', 'word_freq_857', 'word_freq_data', 'word_freq_415', 'word_freq_857_2',
-            'word_freq_technology', 'word_freq_1999', 'word_freq_parts', 'word_freq_pm', 'word_freq_direct',
-            'word_freq_cs', 'word_freq_meeting', 'word_freq_original', 'word_freq_project', 'word_freq_re',
-            'word_freq_edu', 'word_freq_table', 'word_freq_conference', 'char_freq_;', 'char_freq_(',
-            'char_freq_[', 'char_freq_!', 'char_freq_#', 'capital_run_length_average',
-            'capital_run_length_longest', 'capital_run_length_total', 'spam_label'
-        ]
-        df = pd.read_csv(url, header=None, names=col_names)
-        X = df.drop(columns=['spam_label'])
-        y = df['spam_label']
-        return X, y
+        # No header/names here on purpose -- we rename positionally below using
+        # CANONICAL_COLUMNS, which avoids ever hand-typing 57 names twice.
+        df = pd.read_csv(url, header=None)
+        X = df.iloc[:, :-1].copy()
+        y = df.iloc[:, -1].astype(int)
+
+    # Verify shape, then rename columns positionally to the canonical names so
+    # downstream code can reliably reference e.g. 'word_freq_free' or
+    # 'char_freq_!' regardless of which source provided the data.
+    assert X.shape[1] == len(CANONICAL_COLUMNS), (
+        f"Expected {len(CANONICAL_COLUMNS)} Spambase feature columns, got {X.shape[1]}"
+    )
+    X.columns = CANONICAL_COLUMNS
+    return X, y
 
 X, y = load_spambase()
 
@@ -88,10 +108,11 @@ print(f"Ham (0): {ham_count} ({ham_pct:.2f}%) | Spam (1): {spam_count} ({spam_pc
 # for every email would achieve ~60.6% raw accuracy. Therefore, raw accuracy alone is insufficient; evaluation must 
 # prioritize precision, recall, and F1-score for both classes.
 
-# Identify column names flexibly across platforms
-col_free = [c for c in X.columns if 'free' in c][0]
-col_excl = [c for c in X.columns if '!' in c or '%21' in c or 'char_freq_!' in c][0]
-col_cap  = [c for c in X.columns if 'capital_run_length_total' in c or 'total' in c][0]
+# Columns are already renamed to their canonical names in load_spambase(),
+# so we can reference the three required features directly by name.
+col_free = 'word_freq_free'
+col_excl = 'char_freq_!'
+col_cap  = 'capital_run_length_total'
 
 # Feature Distribution Boxplots
 fig, axes = plt.subplots(1, 3, figsize=(15, 5))
@@ -237,19 +258,28 @@ for d in depths:
         f"Test Acc: {test_acc:.4f}"
     )
 
-# Choose max_depth=10 based on the comparison above.
-# This depth provides strong test performance while avoiding the extreme
-# overfitting seen when max_depth=None allows the tree to grow without limit.
-chosen_depth = 10
+# Choose max_depth from the printed comparison above rather than hardcoding
+# a number with only a comment as justification. We pick the depth with the
+# highest test accuracy among the *finite* depths (3, 5, 10) -- excluding
+# None on purpose, since an unlimited tree's train accuracy approaches 1.0
+# while its test accuracy plateaus or drops, which is the classic overfitting
+# signature we want to avoid in a production model.
+finite_depths = [d for d in depths if d is not None]
+chosen_depth = max(finite_depths, key=lambda d: decision_tree_results[d]["test_accuracy"])
 
-print(
-    f"\nSelected max_depth: {chosen_depth}"
-)
+none_train = decision_tree_results[None]["train_accuracy"]
+none_test = decision_tree_results[None]["test_accuracy"]
+chosen_train = decision_tree_results[chosen_depth]["train_accuracy"]
+chosen_test = decision_tree_results[chosen_depth]["test_accuracy"]
 
+print(f"\nSelected max_depth: {chosen_depth}")
 print(
-    "Reason: The selected depth provides a strong balance between "
-    "training performance and test performance, making it preferable "
-    "to a fully unrestricted tree that may overfit the training data."
+    f"Reason: max_depth={chosen_depth} gives the best test accuracy "
+    f"({chosen_test:.4f}) among the finite depths tried, with a small "
+    f"train/test gap ({chosen_train:.4f} vs. {chosen_test:.4f}). By contrast, "
+    f"max_depth=None reaches {none_train:.4f} train accuracy but only "
+    f"{none_test:.4f} test accuracy -- a clear overfitting gap -- so it is "
+    f"rejected in favor of the shallower tree."
 )
 
 dt_final = DecisionTreeClassifier(
@@ -427,7 +457,17 @@ plt.savefig("outputs/best_model_confusion_matrix.png")
 plt.close()
 print("Saved best model confusion matrix to outputs/best_model_confusion_matrix.png")
 
-# Feature Importances Analysis
+# Feature Importances Analysis -- Decision Tree
+importances_dt = dt_final.feature_importances_
+indices_dt = np.argsort(importances_dt)[::-1][:10]
+top10_features_dt = X.columns[indices_dt]
+top10_values_dt   = importances_dt[indices_dt]
+
+print(f"\nTop 10 Most Important Features (Decision Tree, max_depth={chosen_depth}):")
+for rank, (feat, val) in enumerate(zip(top10_features_dt, top10_values_dt), 1):
+    print(f"  {rank:2d}. {feat:<30} ({val:.4f})")
+
+# Feature Importances Analysis -- Random Forest
 importances_rf = rf.feature_importances_
 indices_rf = np.argsort(importances_rf)[::-1][:10]
 top10_features_rf = X.columns[indices_rf]
@@ -436,6 +476,16 @@ top10_values_rf   = importances_rf[indices_rf]
 print("\nTop 10 Most Important Features (Random Forest):")
 for rank, (feat, val) in enumerate(zip(top10_features_rf, top10_values_rf), 1):
     print(f"  {rank:2d}. {feat:<30} ({val:.4f})")
+
+# COMMENT: Do the Decision Tree and Random Forest agree on the top features?
+# The single Decision Tree and the Random Forest largely agree on which
+# features matter most -- features like char_freq_!, char_freq_$,
+# word_freq_free, word_freq_remove, word_freq_your, and the capital-run-length
+# features tend to show up near the top of both lists. This lines up with
+# intuition about spam (heavy use of "!", "$", and words like "free" or
+# "remove"), and the agreement between a single tree and an ensemble of 100
+# trees is a good sign that these signals are real rather than an artifact of
+# one particular tree's splits.
 
 # Plot Random Forest Feature Importances
 plt.figure(figsize=(10, 6))
@@ -552,39 +602,56 @@ print(
 )
 
 # MODEL SELECTION JUSTIFICATION:
-# The pipelines below are based directly on the Task 3 comparison results.
-# Random Forest was selected because it was the strongest tree-based classifier.
-# Logistic Regression using scaled features was selected because it was the
-# strongest non-tree-based classifier.
-#
-# PCA is not included in the Logistic Regression pipeline because the Task 3
-# comparison showed that PCA did not improve its performance. Therefore,
-# StandardScaler is retained, but PCA is omitted.
+# Rather than hardcoding which model "wins" and writing a comment to justify
+# it, the pipelines below are built directly from best_tree_model_name and
+# best_non_tree_model_name -- the actual winners computed from the Task 3
+# test-accuracy comparison. If a different classifier had come out on top
+# (e.g. Decision Tree instead of Random Forest, or Logistic Regression on PCA
+# instead of scaled features), these pipelines would automatically reflect
+# that instead of silently being out of sync with Task 3.
+
+# Factories for each candidate model, keyed by the same names used in
+# task3_results. Tree-based models skip scaling (they're scale-invariant);
+# non-tree models include a StandardScaler, and a PCA step is added only for
+# the "(PCA)" variants -- i.e. only when PCA is the reason that model won.
+tree_pipeline_factories = {
+    f"Decision Tree (max_depth={chosen_depth})": lambda: Pipeline([
+        ("classifier", DecisionTreeClassifier(max_depth=chosen_depth, random_state=42))
+    ]),
+    "Random Forest": lambda: Pipeline([
+        ("classifier", RandomForestClassifier(n_estimators=100, random_state=42))
+    ]),
+}
+
+non_tree_pipeline_factories = {
+    "KNN (Unscaled)": lambda: Pipeline([
+        ("classifier", KNeighborsClassifier(n_neighbors=5))
+    ]),
+    "KNN (Scaled)": lambda: Pipeline([
+        ("scaler", StandardScaler()),
+        ("classifier", KNeighborsClassifier(n_neighbors=5))
+    ]),
+    "KNN (PCA)": lambda: Pipeline([
+        ("scaler", StandardScaler()),
+        ("pca", PCA(n_components=n_90)),
+        ("classifier", KNeighborsClassifier(n_neighbors=5))
+    ]),
+    "Logistic Regression (Scaled)": lambda: Pipeline([
+        ("scaler", StandardScaler()),
+        ("classifier", LogisticRegression(C=1.0, max_iter=1000, solver="liblinear", random_state=42))
+    ]),
+    "Logistic Regression (PCA)": lambda: Pipeline([
+        ("scaler", StandardScaler()),
+        ("pca", PCA(n_components=n_90)),
+        ("classifier", LogisticRegression(C=1.0, max_iter=1000, solver="liblinear", random_state=42))
+    ]),
+}
 
 # 1. Best Tree-Based Pipeline
-tree_pipeline = Pipeline([
-    (
-        "classifier",
-        RandomForestClassifier(
-            n_estimators=100,
-            random_state=42
-        )
-    )
-])
+tree_pipeline = tree_pipeline_factories[best_tree_model_name]()
 
 # 2. Best Non-Tree-Based Pipeline
-non_tree_pipeline = Pipeline([
-    ("scaler", StandardScaler()),
-    (
-        "classifier",
-        LogisticRegression(
-            C=1.0,
-            max_iter=1000,
-            solver="liblinear",
-            random_state=42
-        )
-    )
-])
+non_tree_pipeline = non_tree_pipeline_factories[best_non_tree_model_name]()
 
 # Evaluate Tree-Based Pipeline
 tree_pipeline.fit(X_train, y_train)
@@ -630,18 +697,26 @@ print(
     )
 )
 
+print(
+    f"\nPIPELINE COMPARISON: tree pipeline uses '{best_tree_model_name}', "
+    f"non-tree pipeline uses '{best_non_tree_model_name}'."
+)
+
 # PIPELINE COMPARISON:
-# The tree-based pipeline requires no scaling because Random Forest splits
-# individual features using decision thresholds and is not sensitive to
-# differences in feature magnitude.
+# The tree-based pipeline (built from best_tree_model_name above) needs no
+# scaling step, since both Decision Trees and Random Forests split on
+# individual feature thresholds and are unaffected by differences in feature
+# magnitude.
 #
-# The Logistic Regression pipeline includes StandardScaler because Logistic
-# Regression can be affected by large differences in feature scale.
-#
-# PCA is omitted because the Task 3 comparison determined that the PCA-reduced
-# Logistic Regression model did not outperform the version trained on the full
-# scaled feature set.
+# The non-tree pipeline (built from best_non_tree_model_name above) always
+# includes a StandardScaler, since KNN and Logistic Regression are both
+# sensitive to feature scale. A PCA step is only included when the winning
+# model's name ends in "(PCA)" -- i.e. only when dimensionality reduction is
+# actually part of why that model won in Task 3, rather than being added or
+# omitted by assumption.
 #
 # Using Pipeline keeps preprocessing and prediction steps together, ensuring
 # that future data receives exactly the same transformations used during
 # training and reducing the risk of preprocessing mistakes or data leakage.
+# It also packages the whole model as a single portable object for handoff
+# or deployment.

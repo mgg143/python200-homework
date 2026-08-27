@@ -1,0 +1,22 @@
+{
+  "python_version": "3.12.13 (main, Jun 23 2026, 15:23:43) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "scikit_learn_version": "1.9.0",
+  "feature_names": [
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "precipitation_sum",
+    "wind_speed_10m_max"
+  ],
+  "best_hyperparameters": {
+    "classifier__C": 100.0
+  },
+  "best_cv_auc": 0.8570478072651986,
+  "test_auc": 0.876984126984127,
+  "city": {
+    "name": "Charlotte, NC",
+    "latitude": 35.23,
+    "longitude": -80.84
+  },
+  "label_thresholds_description": "A day is labeled 'good_for_running' (1) only if ALL of the following are true: temperature_2m_max is between 7 and 26 degrees Celsius, temperature_2m_min is at or above 0 degrees Celsius, precipitation_sum is under 3.0 mm, and wind_speed_10m_max is under 30 km/h. Otherwise the day is labeled 'not good' (0)."
+}
